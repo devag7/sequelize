@@ -547,7 +547,14 @@ export class AbstractQueryInterface extends AbstractQueryInterfaceTypeScript {
         .filter(columnNames => columnNames != null);
       // For fields in updateValues, try to find a constraint or unique index
       // that includes given field. Only first matching upsert key is used.
+      // Fields listed in upsertKeysExclude (e.g. the deletedAt restore value
+      // Model.upsert adds for paranoid models) are still updated on conflict,
+      // but do not take part in this inference.
       for (const field of options.updateOnDuplicate) {
+        if (options.upsertKeysExclude?.includes(field)) {
+          continue;
+        }
+
         const indexKey = uniqueColumnNames.find(fields => fields.includes(field));
         if (indexKey) {
           options.upsertKeys = indexKey;
