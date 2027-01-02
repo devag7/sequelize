@@ -460,6 +460,27 @@ describe('Model.upsert', () => {
     expect(stub).not.to.have.been.called;
   });
 
+  it('evaluates a function defaultValue for deletedAt when restoring a paranoid model', async () => {
+    const restoreValue = new Date('2030-01-01T00:00:00.000Z');
+    const ParanoidUser = sequelize.define(
+      'ParanoidUser',
+      {
+        name: DataTypes.STRING,
+        deletedAt: { defaultValue: () => restoreValue },
+      },
+      { paranoid: true },
+    );
+    stub.resolves([ParanoidUser.build(), true]);
+
+    await ParanoidUser.upsert({ id: 1, name: 'John' });
+
+    const [, insertValues, updateValues] = stub.getCall(0).args;
+    // The function itself must not leak into the query values, and the
+    // insert and the conflict update must write the same evaluated value.
+    expect(insertValues.deletedAt).to.equal(restoreValue);
+    expect(updateValues.deletedAt).to.equal(restoreValue);
+  });
+
   it('updates all changed fields if beforeUpsert removes options.fields', async () => {
     const unhook = vars.UserUnderscored.hooks.addListener('beforeUpsert', (_values, options) => {
       delete options.fields;
