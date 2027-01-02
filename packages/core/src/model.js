@@ -2372,11 +2372,18 @@ ${associationOwner._getAssociationDebugList()}`);
       // explicitly provided a deletedAt value.
       if (!explicitlySet) {
         const deletedAtAttribute = modelDefinition.attributes.get(deletedAtAttr);
-        updateValues[field] = deletedAtAttribute.defaultValue ?? null;
-        insertValues[field] = updateValues[field];
+        // The default value may be a function: evaluate it once so the
+        // insert and the conflict update write the same restore value.
+        const restoreValue = toDefaultValue(deletedAtAttribute.defaultValue) ?? null;
+        updateValues[field] = restoreValue;
+        insertValues[field] = restoreValue;
         // The restore value must be written even when omitNull is enabled,
         // mirroring Model.restore / Model.bulkRestore.
         options.allowNull = [...(options.allowNull ?? []), field];
+        // deletedAt was added by us, not by the caller, so it must not
+        // steer conflict-target (upsertKeys) inference towards a unique
+        // index that merely contains it. It stays in updateValues.
+        options.upsertKeysExclude = [...(options.upsertKeysExclude ?? []), field];
       }
     }
 
